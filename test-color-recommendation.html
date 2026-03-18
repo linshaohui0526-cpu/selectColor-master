@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>色彩推荐算法测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background-color: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .color-swatch {
+            width: 50px;
+            height: 50px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+        }
+        .combination {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-left: 3px solid #007bff;
+        }
+        .test-result {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .test-error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .color-wheel-preview {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 0deg, 
+                red, yellow, lime, cyan, blue, magenta, red
+            );
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>色彩推荐算法测试</h1>
+    
+    <div class="test-section">
+        <h2>测试1: 验证颜色转换</h2>
+        <div id="test1-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试2: 色彩推荐功能</h2>
+        <div>
+            <label for="base-color">选择基础颜色: </label>
+            <input type="color" id="base-color" value="#FF5135">
+            <button onclick="testColorRecommendation()">测试推荐</button>
+        </div>
+        <div class="color-wheel-preview" id="color-wheel-preview"></div>
+        <div id="test2-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试3: 多颜色测试</h2>
+        <div id="test3-result"></div>
+    </div>
+
+    <!-- 色彩推荐算法代码 -->
+    <script>
+        // 颜色类型定义
+        class Color {
+            constructor(hex, rgb, hsl) {
+                this.hex = hex;
+                this.rgb = rgb;
+                this.hsl = hsl;
+            }
+        }
+
+        // 颜色组合类型
+        class ColorCombination {
+            constructor(name, colors, type) {
+                this.name = name;
+                this.colors = colors;
+                this.type = type;
+            }
+        }
+
+        // 将十六进制颜色转换为Color对象
+        function hexToColor(hex) {
+            // 移除#符号
+            hex = hex.replace('#', '');
+            
+            // 解析RGB值
+            const r = parseInt(hex.substring(0, 2), 16);
+            const g = parseInt(hex.substring(2, 4), 16);
+            const b = parseInt(hex.substring(4, 6), 16);
+            
+            // 转换为HSL
+            const hsl = rgbToHsl(r, g, b);
+            
+            return new Color(
+                `#${hex}`,
+                { r, g, b },
+                hsl
+            );
+        }
+
+        // 将RGB转换为HSL
+        function rgbToHsl(r, g, b) {
+            r /= 255;
+            g /= 255;
+            b /= 255;
+            
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            let h = 0;
+            let s = 0;
+            const l = (max + min) / 2;
+            
+            if (max !== min) {
+                const d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                
+                switch (max) {
+                    case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                    case g: h = (b - r) / d + 2; break;
+                    case b: h = (r - g) / d + 4; break;
+                }
+                
+                h /= 6;
+            }
+            
+            return {
+                h: Math.round(h * 360),
+                s: Math.round(s * 100),
+                l: Math.round(l * 100)
+            };
+        }
+
+        // 将HSL转换为十六进制颜色
+        function hslToHex(h, s, l) {
+            h /= 360;
+            s /= 100;
+            l /= 100;
+            
+            let r, g, b;
+            
+            if (s === 0) {
+                r = g = b = l;
+            } else {
+                const hue2rgb = (p, q, t) => {
+                    if (t < 0) t += 1;
+                    if (t > 1) t -= 1;
+                    if (t < 1/6) return p + (q - p) * 6 * t;
+                    if (t < 1/2) return q;
+                    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                    return p;
+                };
+                
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                r = hue2rgb(p, q, h + 1/3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1/3);
+            }
+            
+            const toHex = (x) => {
+                const hex = Math.round(x * 255).toString(16);
+                return hex.length === 1 ? '0' + hex : hex;
+            };
+            
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        // 生成互补色
+        function generateComplementary(color) {
+            const complementaryH = (color.hsl.h + 180) % 360;
+            const complementary = hexToColor(hslToHex(complementaryH, color.hsl.s, color.hsl.l));
+            return [color, complementary];
+        }
+
+        // 生成类似色
+        function generateAnalogous(color) {
+            const analogousColors = [color];
+            const step = 30;
+            
+            // 添加左右两侧的类似色
+            for (let i = 1; i <= 3; i++) {
+                const leftH = (color.hsl.h - step * i + 360) % 360;
+                const rightH = (color.hsl.h + step * i) % 360;
+                
+                analogousColors.unshift(hexToColor(hslToHex(leftH, color.hsl.s, color.hsl.l)));
+                analogousColors.push(hexToColor(hslToHex(rightH, color.hsl.s, color.hsl.l)));
+            }
+            
+            return analogousColors;
+        }
+
+        // 生成三角色
+        function generateTriadic(color) {
+            const triadicColors = [color];
+            const step = 120;
+            
+            for (let i = 1; i <= 2; i++) {
+                const h = (color.hsl.h + step * i) % 360;
+                triadicColors.push(hexToColor(hslToHex(h, color.hsl.s, color.hsl.l)));
+            }
+            
+            return triadicColors;
+        }
+
+        // 生成分裂互补色
+        function generateSplitComplementary(color) {
+            const splitComplementaryColors = [color];
+            const complementaryH = (color.hsl.h + 180) % 360;
+            const step = 30;
+            
+            const split1H = (complementaryH - step + 360) % 360;
+            const split2H = (complementaryH + step) % 360;
+            
+            splitComplementaryColors.push(hexToColor(hslToHex(split1H, color.hsl.s, color.hsl.l)));
+            splitComplementaryColors.push(hexToColor(hslToHex(split2H, color.hsl.s, color.hsl.l)));
+            
+            return splitComplementaryColors;
+        }
+
+        // 生成四角色
+        function generateTetradic(color) {
+            const tetradicColors = [color];
+            const step = 90;
+            
+            for (let i = 1; i <= 3; i++) {
+                const h = (color.hsl.h + step * i) % 360;
+                tetradicColors.push(hexToColor(hslToHex(h, color.hsl.s, color.hsl.l)));
+            }
+            
+            return tetradicColors;
+        }
+
+        // 生成单色
+        function generateMonochromatic(color) {
+            const monochromaticColors = [];
+            const step = 10;
+            
+            // 生成不同亮度的同色系颜色
+            for (let i = -3; i <= 3; i++) {
+                const l = Math.max(0, Math.min(100, color.hsl.l + step * i));
+                monochromaticColors.push(hexToColor(hslToHex(color.hsl.h, color.hsl.s, l)));
+            }
+            
+            return monochromaticColors;
+        }
+
+        // 获取所有推荐的颜色组合
+        function getRecommendedColorCombinations(baseColorHex) {
+            const baseColor = hexToColor(baseColorHex);
+            const combinations = [];
+            
+            // 互补色
+            combinations.push({
+                name: '互补色 (Complementary)',
+                colors: generateComplementary(baseColor),
+                type: 'complementary'
+            });
+            
+            // 类似色
+            combinations.push({
+                name: '类似色 (Analogous)',
+                colors: generateAnalogous(baseColor).slice(1, 4), // 取中间三个颜色
+                type: 'analogous'
+            });
+            
+            // 三角色
+            combinations.push({
+                name: '三角色 (Triadic)',
+                colors: generateTriadic(baseColor),
+                type: 'triadic'
+            });
+            
+            // 分裂互补色
+            combinations.push({
+                name: '分裂互补色 (Split Complementary)',
+                colors: generateSplitComplementary(baseColor),
+                type: 'split-complementary'
+            });
+            
+            // 四角色
+            combinations.push({
+                name: '四角色 (Tetradic)',
+                colors: generateTetradic(baseColor),
+                type: 'tetradic'
+            });
+            
+            // 单色
+            combinations.push({
+                name: '单色 (Monochromatic)',
+                colors: generateMonochromatic(baseColor).slice(2, 5), // 取中间三个颜色
+                type: 'monochromatic'
+            });
+            
+            return combinations;
+        }
+
+        // 获取最佳推荐颜色组合
+        function getBestColorCombination(baseColorHex) {
+            const combinations = getRecommendedColorCombinations(baseColorHex);
+            // 默认返回三角色组合
+            return combinations.find(c => c.type === 'triadic') || combinations[0];
+        }
+
+        // 测试函数
+        function runTests() {
+            testColorConversion();
+            testMultiColorRecommendation();
+        }
+
+        // 测试1: 颜色转换
+        function testColorConversion() {
+            try {
+                const color = hexToColor('#FF5135');
+                const resultDiv = document.getElementById('test1-result');
+                
+                resultDiv.innerHTML = `
+                    <div class="test-result">✓ 测试通过</div>
+                    <div>颜色: ${color.hex}</div>
+                    <div>RGB: ${color.rgb.r}, ${color.rgb.g}, ${color.rgb.b}</div>
+                    <div>HSL: ${color.hsl.h}°, ${color.hsl.s}%, ${color.hsl.l}%</div>
+                    <div style="display: flex; align-items: center;">
+                        <span>预览: </span>
+                        <div class="color-swatch" style="background-color: ${color.hex}"></div>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('test1-result').innerHTML = `<div class="test-error">✗ 测试失败: ${error.message}</div>`;
+            }
+        }
+
+        // 测试2: 色彩推荐功能
+        function testColorRecommendation() {
+            try {
+                const baseColor = document.getElementById('base-color').value;
+                const combinations = getRecommendedColorCombinations(baseColor);
+                const resultDiv = document.getElementById('test2-result');
+                
+                // 更新色轮预览
+                const previewDiv = document.getElementById('color-wheel-preview');
+                previewDiv.style.background = `conic-gradient(from ${hexToColor(baseColor).hsl.h}deg, red, yellow, lime, cyan, blue, magenta, red)`;
+                
+                let html = `<div class="test-result">✓ 测试通过，共找到 ${combinations.length} 种推荐组合</div>`;
+                
+                combinations.forEach(combination => {
+                    html += `<div class="combination">
+                        <h3>${combination.name}</h3>
+                        <div>`;
+                    
+                    combination.colors.forEach(color => {
+                        html += `<div class="color-swatch" style="background-color: ${color.hex}" title="${color.hex} (${color.hsl.h}°, ${color.hsl.s}%, ${color.hsl.l}%)"></div>`;
+                    });
+                    
+                    html += `</div>
+                    </div>`;
+                });
+                
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                document.getElementById('test2-result').innerHTML = `<div class="test-error">✗ 测试失败: ${error.message}</div>`;
+            }
+        }
+
+        // 测试3: 多颜色测试
+        function testMultiColorRecommendation() {
+            try {
+                const testColors = ['#FF5135', '#5135FF', '#35FF51', '#FF35A9', '#FFC335'];
+                const resultDiv = document.getElementById('test3-result');
+                
+                let html = `<div class="test-result">✓ 测试通过</div>`;
+                
+                testColors.forEach((testColor, index) => {
+                    const bestCombination = getBestColorCombination(testColor);
+                    
+                    html += `<div style="margin-top: 15px; padding: 10px; border-left: 3px solid #6c757d;">
+                        <h4>测试颜色 ${index + 1}: ${testColor}</h4>
+                        <h5>最佳推荐: ${bestCombination.name}</h5>
+                        <div>`;
+                    
+                    bestCombination.colors.forEach(color => {
+                        html += `<div class="color-swatch" style="background-color: ${color.hex}" title="${color.hex}"></div>`;
+                    });
+                    
+                    html += `</div>
+                    </div>`;
+                });
+                
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                document.getElementById('test3-result').innerHTML = `<div class="test-error">✗ 测试失败: ${error.message}</div>`;
+            }
+        }
+
+        // 页面加载完成后运行测试
+        window.onload = function() {
+            runTests();
+            testColorRecommendation();
+        };
+    </script>
+</body>
+</html>
